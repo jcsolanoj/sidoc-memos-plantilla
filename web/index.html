@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f3a60" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SIDOC Memos" />
+  <title>SIDOC Memos — Gestión Documental</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/icons/icon-192.png" alt="SM" class="brand-logo" width="28" height="28" />
+        <div>
+          <h1>Gestión de Memorandos</h1>
+          <p class="subtitle">Archivo personal · UNL</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-install" class="btn btn-outline hidden" type="button">Instalar app</button>
+        <div id="user-controls" class="user-controls hidden">
+          <span id="user-email" class="user-email"></span>
+          <button id="btn-logout" class="btn btn-outline" type="button">Salir</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="auth-view" class="auth-card">
+      <h2>Acceso privado</h2>
+      <p>Inicia sesión con tu <strong>cuenta institucional (@unl.edu.ec)</strong> para consultar y gestionar tus memorandos.</p>
+      <button id="btn-login" class="btn btn-primary" type="button">Continuar con Google</button>
+      <p id="auth-error" class="error-msg hidden"></p>
+    </section>
+
+    <section id="app-view" class="hidden">
+      <div class="controls-bar">
+        <div class="tabs" role="tablist" aria-label="Filtrar por estado">
+          <button class="tab-btn active" data-filter="Todos" type="button">
+            Todos <span id="count-todos" class="tab-count">0</span>
+          </button>
+          <button class="tab-btn" data-filter="Pendiente" type="button">
+            Pendiente <span id="count-pendiente" class="tab-count">0</span>
+          </button>
+          <button class="tab-btn" data-filter="Trámite especial" type="button">
+            Trámite especial <span id="count-especial" class="tab-count">0</span>
+          </button>
+          <button class="tab-btn" data-filter="Completo" type="button">
+            Completo <span id="count-completo" class="tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Buscar radicado, asunto o nota..."
+            autocomplete="off"
+          />
+          <label class="toggle-historico">
+            <input id="toggle-historico" type="checkbox" />
+            <span>Histórico</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="loading-state" class="empty-state">Cargando registros...</div>
+      <div id="empty-state" class="empty-state hidden">No hay memorandos que coincidan con el filtro seleccionado.</div>
+      <div id="memos-list" class="memos-list"></div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

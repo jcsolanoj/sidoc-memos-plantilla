@@ -1,0 +1,85 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: memos
+// Document ID: {memoId} (managed by backend Python script via Firebase Admin SDK)
+// Fields:
+//   - estado: string (required on update, allowed: 'Pendiente', 'Trámite especial', 'Completo')
+//   - comentario: string (required on update, max length: 5000)
+//   - actualizado_en: timestamp (required on update)
+//   - [all other memo metadata fields]: managed exclusively by Admin SDK (immutable from client)
+//
+// Access Pattern:
+//   - Single-user private application for verified owner: TU_CORREO@unl.edu.ec (reemplazar antes de desplegar)
+//   - Client can read memos and update only estado, comentario, and actualizado_en.
+//   - Client cannot create or delete memos (Admin SDK only).
+//   - All other collections and subcollections are denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user is the verified single-user owner
+    function isOwner() {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'TU_CORREO@unl.edu.ec' &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true;
+    }
+
+    // Validate string length within bounds
+    function validStringLength(value, minLen, maxLen) {
+      return value is string &&
+             value.size() >= minLen &&
+             value.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate memo update payload and restrict modified fields
+    function isValidMemoUpdate() {
+      let data = request.resource.data;
+      return data.diff(resource.data).affectedKeys().hasOnly(['estado', 'comentario', 'actualizado_en']) &&
+             'estado' in data &&
+             data.estado is string &&
+             data.estado in ['Pendiente', 'Trámite especial', 'Completo'] &&
+             'comentario' in data &&
+             validStringLength(data.comentario, 0, 5000) &&
+             'actualizado_en' in data &&
+             data.actualizado_en is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /memos/{memoId} {
+      allow read: if isOwner();
+      allow create, delete: if false;
+      allow update: if isOwner() && isValidMemoUpdate();
+    }
+
+    // Default deny all other collections and documents
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

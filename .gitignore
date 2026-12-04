@@ -1,0 +1,11 @@
+.env
+sidoc_profile/
+__pycache__/
+*.pyc
+serviceAccountKey.json
+credentials_drive.json
+token_drive.json
+logs/
+tmp_descargas/
+.firebase/
+.pytest_cache/
