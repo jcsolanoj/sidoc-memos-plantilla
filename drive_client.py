@@ -11,6 +11,7 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -131,3 +132,40 @@ def subir_archivo_sin_duplicar(service: Any, ruta_local: Path, parent_id: str) -
         "drive_file_id": file_id,
         "drive_url": subido.get("webViewLink", f"https://drive.google.com/file/d/{file_id}/view"),
     }
+
+
+def _es_no_encontrado(exc: HttpError) -> bool:
+    return getattr(exc, "resp", None) is not None and getattr(exc.resp, "status", None) == 404
+
+
+def mover_a_papelera_drive(service: Any, resource_id: str) -> None:
+    """Envía un archivo o carpeta a la papelera de Google Drive (conserva 30 días)."""
+    if not resource_id:
+        return
+    try:
+        service.files().update(fileId=resource_id, body={"trashed": True}).execute()
+    except HttpError as exc:
+        if not _es_no_encontrado(exc):
+            raise
+
+
+def restaurar_de_papelera_drive(service: Any, resource_id: str) -> None:
+    """Restaura un archivo o carpeta desde la papelera de Google Drive."""
+    if not resource_id:
+        return
+    try:
+        service.files().update(fileId=resource_id, body={"trashed": False}).execute()
+    except HttpError as exc:
+        if not _es_no_encontrado(exc):
+            raise
+
+
+def eliminar_definitivo_drive(service: Any, resource_id: str) -> None:
+    """Elimina permanentemente un archivo o carpeta en Google Drive."""
+    if not resource_id:
+        return
+    try:
+        service.files().delete(fileId=resource_id).execute()
+    except HttpError as exc:
+        if not _es_no_encontrado(exc):
+            raise

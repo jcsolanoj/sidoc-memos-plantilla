@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="SIDOC Memos" />
-  <title>SIDOC Memos — Gestión Documental</title>
+  <title>SIDOC Memos — Bandeja Ejecutiva</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -19,8 +19,8 @@
       <div class="brand">
         <img src="/icons/icon-192.png" alt="SM" class="brand-logo" width="28" height="28" />
         <div>
-          <h1>Gestión de Memorandos</h1>
-          <p class="subtitle">Archivo personal · UNL</p>
+          <h1>Bandeja de Memorandos</h1>
+          <p class="subtitle">Archivo ejecutivo · UNL</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -33,50 +33,107 @@
     </div>
   </header>
 
-  <main class="container">
+  <main class="shell">
+    <!-- Vista de Login -->
     <section id="auth-view" class="auth-card">
       <h2>Acceso privado</h2>
-      <p>Inicia sesión con tu <strong>cuenta institucional (@unl.edu.ec)</strong> para consultar y gestionar tus memorandos.</p>
+      <p>Inicia sesión con tu <strong>cuenta institucional (@unl.edu.ec)</strong> para abrir tu bandeja de memorandos.</p>
       <button id="btn-login" class="btn btn-primary" type="button">Continuar con Google</button>
       <p id="auth-error" class="error-msg hidden"></p>
     </section>
 
-    <section id="app-view" class="hidden">
-      <div class="controls-bar">
-        <div class="tabs" role="tablist" aria-label="Filtrar por estado">
-          <button class="tab-btn active" data-filter="Todos" type="button">
-            Todos <span id="count-todos" class="tab-count">0</span>
+    <!-- Bandeja Ejecutiva -->
+    <section id="app-view" class="workspace hidden">
+      <!-- Barra superior de carpetas, estados y filtros -->
+      <div class="filters-header">
+        <div class="tabs-row" role="tablist" aria-label="Filtrar por estado o carpeta">
+          <button class="nav-tab" data-view="inbox" data-estado="Todos" role="tab" aria-selected="true" type="button">
+            Todos <span id="count-todos" class="pill-count">0</span>
           </button>
-          <button class="tab-btn" data-filter="Pendiente" type="button">
-            Pendiente <span id="count-pendiente" class="tab-count">0</span>
+          <button class="nav-tab" data-view="inbox" data-estado="PENDIENTE" role="tab" aria-selected="false" type="button">
+            PENDIENTE <span id="count-pendiente" class="pill-count">0</span>
           </button>
-          <button class="tab-btn" data-filter="Trámite especial" type="button">
-            Trámite especial <span id="count-especial" class="tab-count">0</span>
+          <button class="nav-tab" data-view="inbox" data-estado="TRAMITAR EN SIDOC" role="tab" aria-selected="false" type="button">
+            TRAMITAR EN SIDOC <span id="count-sidoc" class="pill-count">0</span>
           </button>
-          <button class="tab-btn" data-filter="Completo" type="button">
-            Completo <span id="count-completo" class="tab-count">0</span>
+          <button class="nav-tab" data-view="inbox" data-estado="COMPLETADO" role="tab" aria-selected="false" type="button">
+            COMPLETADO <span id="count-completado" class="pill-count">0</span>
+          </button>
+          <span class="tabs-divider" aria-hidden="true"></span>
+          <button class="nav-tab nav-tab-trash" data-view="trash" data-estado="Todos" role="tab" aria-selected="false" type="button">
+            Papelera <span id="count-papelera" class="pill-count">0</span>
           </button>
         </div>
 
-        <div class="search-wrap">
-          <input
-            id="search-input"
-            type="search"
-            placeholder="Buscar radicado, asunto o nota..."
-            autocomplete="off"
-          />
-          <label class="toggle-historico">
-            <input id="toggle-historico" type="checkbox" />
-            <span>Histórico</span>
-          </label>
+        <div class="subfilters-row">
+          <div class="period-group" role="group" aria-label="Periodo de tiempo">
+            <button class="period-btn" data-period="HOY" aria-pressed="false" type="button">HOY</button>
+            <button class="period-btn" data-period="SEMANA" aria-pressed="false" type="button">SEMANA</button>
+            <button class="period-btn active" data-period="MES" aria-pressed="true" type="button">MES</button>
+            <button class="period-btn" data-period="ANIO" aria-pressed="false" type="button">AÑO</button>
+            <button class="period-btn" data-period="TODOS" aria-pressed="false" type="button">TODOS</button>
+          </div>
+
+          <div class="search-controls">
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Buscar radicado, asunto, resumen o nota..."
+              autocomplete="off"
+            />
+            <label class="check-filter">
+              <input id="toggle-unread" type="checkbox" />
+              <span>Sin leer</span>
+            </label>
+            <label class="check-filter">
+              <input id="toggle-historico" type="checkbox" />
+              <span>Histórico</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="results-summary" aria-live="polite">
+          <span id="results-count-text">Cargando registros...</span>
+          <span id="unread-summary-text" class="unread-summary"></span>
         </div>
       </div>
 
-      <div id="loading-state" class="empty-state">Cargando registros...</div>
-      <div id="empty-state" class="empty-state hidden">No hay memorandos que coincidan con el filtro seleccionado.</div>
-      <div id="memos-list" class="memos-list"></div>
+      <!-- Panel dividido tipo Outlook / Gmail -->
+      <div id="split-layout" class="split-layout">
+        <!-- Lista de correos / memos -->
+        <aside class="list-pane" aria-label="Listado de memorandos">
+          <div id="loading-state" class="list-empty">Cargando memorandos...</div>
+          <div id="empty-state" class="list-empty hidden">No hay memorandos para los filtros aplicados.</div>
+          <ul id="memos-list" class="mail-list" role="listbox" aria-label="Memorandos"></ul>
+
+          <footer id="pagination-bar" class="pagination-bar hidden">
+            <button id="btn-prev-page" class="btn btn-outline btn-sm" type="button">Anterior</button>
+            <span id="page-indicator" class="page-indicator">Página 1 de 1</span>
+            <button id="btn-next-page" class="btn btn-outline btn-sm" type="button">Siguiente</button>
+          </footer>
+        </aside>
+
+        <!-- Panel de lectura del memo seleccionado -->
+        <section id="detail-pane" class="detail-pane" aria-label="Detalle del memorando">
+          <div id="detail-placeholder" class="detail-placeholder">
+            <p class="placeholder-title">Ningún memorando abierto</p>
+            <p class="placeholder-sub">Selecciona un elemento de la lista para ver su resumen, anexos, estado y notas.</p>
+          </div>
+          <div id="detail-content" class="detail-content hidden"></div>
+        </section>
+      </div>
     </section>
   </main>
+
+  <!-- Diálogo modal nativo accesible para confirmaciones -->
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" closedby="any">
+    <h1 id="confirm-title" class="dialog-title">Confirmar acción</h1>
+    <p id="confirm-message" class="dialog-message"></p>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="btn btn-outline" autofocus>Cancelar</button>
+      <button id="confirm-accept-btn" value="confirm" class="btn btn-danger">Confirmar</button>
+    </form>
+  </dialog>
 
   <script type="module" src="app.js"></script>
 </body>

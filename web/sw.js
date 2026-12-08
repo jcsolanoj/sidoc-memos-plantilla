@@ -1,4 +1,4 @@
-const CACHE_NAME = "sidoc-memos-v2";
+const CACHE_NAME = "sidoc-memos-v3";
 const STATIC_ASSETS = ["/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

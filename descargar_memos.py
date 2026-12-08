@@ -78,10 +78,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--salida", type=Path, default=None, help="Carpeta local de destino (opcional en modo --sync).")
     parser.add_argument("--sync", action="store_true", help="Sincroniza solo memos nuevos hacia Google Drive, Gemini y Firestore.")
     parser.add_argument("--headless", action="store_true", help="Ejecuta el navegador en segundo plano (sin ventana visible).")
+    parser.add_argument("--minimized", action="store_true", help="Inicia el navegador minimizado sin robar foco.")
+    parser.add_argument("--log", action="store_true", help="Guarda la salida en logs/sync_YYYY-MM-DD.log (ideal para pythonw).")
     return parser.parse_args()
 
 
-def esperar_login_y_recibidos(page: Page, timeout_sec: int = 120) -> tuple[Page, FrameLocator]:
+def esperar_login_y_recibidos(page: Page, timeout_sec: int = 120, traer_al_frente: bool = True) -> tuple[Page, FrameLocator]:
     """Abre SIDOC, realiza login/2FA automático si hay .env y navega a Recibidos."""
     usuario = os.getenv("SIDOC_USER", "").strip()
     clave = os.getenv("SIDOC_PASSWORD", "").strip()
@@ -107,7 +109,8 @@ def esperar_login_y_recibidos(page: Page, timeout_sec: int = 120) -> tuple[Page,
 
             # 1. Ya dentro de SIDOC
             if "index_frames.php" in url:
-                p.bring_to_front()
+                if traer_al_frente:
+                    p.bring_to_front()
                 left = p.frame_locator('frame[name="leftFrame"]')
                 recibidos = left.locator('a:has-text("Recibidos")')
                 if recibidos.count() > 0:
@@ -391,11 +394,17 @@ def _procesar_y_subir_nuevo(
         "asunto": asunto_final or radicado_nombre,
         "fila_sidoc": doc_meta.get("fila_resumen", ""),
         "sidoc_url": doc_meta["url"],
+        "drive_folder_id": folder_id,
         "drive_folder_url": folder_url,
         "memo_archivo": memo_info,
         "anexos": anexos_info,
-        "estado": "Pendiente",
+        "estado": "PENDIENTE",
         "comentario": "",
+        "leido": False,
+        "en_papelera": False,
+        "papelera_desde": None,
+        "drive_en_papelera": False,
+        "eliminar_definitivo": False,
         "es_historico": False,
     }
     guardar_memo(doc_meta["doc_id"], payload, db=db)
@@ -405,6 +414,14 @@ def _procesar_y_subir_nuevo(
 def main() -> None:
     cargar_env(ENV_FILE)
     args = parse_args()
+
+    if args.log or sys.stdout is None:
+        log_dir = BASE_DIR / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_file = log_dir / f"sync_{date.today().isoformat()}.log"
+        fh = log_file.open("a", encoding="utf-8", buffering=1)
+        sys.stdout = fh
+        sys.stderr = fh
 
     desde = args.desde
     hasta = args.hasta
@@ -425,15 +442,17 @@ def main() -> None:
         print(f"Registros existentes en Firestore: {len(ids_existentes)}", flush=True)
 
     with sync_playwright() as p:
+        launch_args = ["--start-minimized"] if args.minimized else []
         context = p.chromium.launch_persistent_context(
             user_data_dir=str(PROFILE_DIR),
             headless=args.headless,
+            args=launch_args,
             accept_downloads=True,
         )
         try:
             page = context.pages[0] if context.pages else context.new_page()
 
-            active_page, main_frame = esperar_login_y_recibidos(page)
+            active_page, main_frame = esperar_login_y_recibidos(page, traer_al_frente=not args.minimized)
             aplicar_filtros(active_page, main_frame, desde=desde, hasta=hasta, tipo=args.tipo)
 
             docs = recolectar_documentos(active_page, main_frame, max_n=max_n)

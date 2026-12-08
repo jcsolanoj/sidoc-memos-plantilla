@@ -4,8 +4,8 @@ Sistema automático y privado para:
 1. Descargar solo **memorandos y anexos nuevos** desde la bandeja *Recibidos* de SIDOC (UNL).
 2. Subirlos ordenados por año/mes y número de memo a tu **Google Drive** (`SIDOC_Memos/YYYY-MM/<Nro_Memo>/`).
 3. Generar un **resumen automático** del memo y de cada anexo con Gemini (`pymupdf` local + `gemini-3.8-flash` para gastar centavos o \$0 en Free Tier).
-4. Gestionar tus trámites desde una **App Web / PWA privada** (instalable en PC y celular) con estados (`Pendiente`, `Trámite especial`, `Completo`) y comentarios.
-5. Ejecutar la sincronización automáticamente en Windows (1 hora después de iniciar sesión) y mediante un acceso directo en el Escritorio.
+4. Gestionar tus trámites desde una **Bandeja Ejecutiva Web / PWA privada** tipo Outlook/Gmail (instalable en PC y celular) con lectura/no leído, filtros `HOY`/`SEMANA`/`MES`/`AÑO`, paginación de 10 en 10, estados (`PENDIENTE`, `TRAMITAR EN SIDOC`, `COMPLETADO`), notas y **Papelera con retención de 30 días** sincronizada con Google Drive.
+5. Reaccionar **al instante y en silencio** (sin ventana negra) mediante **IMAP IDLE** sobre tu etiqueta `SIDOC` en Gmail (marcando cada correo como leído al procesarlo), más respaldo automático en Windows y acceso directo en el Escritorio.
 
 ---
 
@@ -58,7 +58,11 @@ Copy-Item .env.example .env
 2. Configura la **Pantalla de consentimiento de OAuth** (elige **Interno** si tu dominio Google Workspace lo permite, para que la autorización no caduque cada 7 días).
 3. En **Clientes → Crear cliente → App de escritorio**, descarga el JSON y guárdalo en la raíz del proyecto como `credentials_drive.json`.
 
-### 6. Migración inicial (opcional) y automatización
+### 6. Filtro en Gmail (opcional, para reacción instantánea)
+1. En tu Gmail institucional crea un filtro: `De: sidoc.noreply@unl.edu.ec` → **Aplicar etiqueta `SIDOC`**.
+2. Ejecuta una vez `python -u imap_listener.py --once` para autorizar Gmail IMAP (genera `token_imap.json`).
+
+### 7. Migración inicial (opcional) y automatización
 - Si ya tienes PDFs descargados en `Downloads\histórico`:
   ```powershell
   python migrar_historico.py
@@ -67,7 +71,7 @@ Copy-Item .env.example .env
   ```powershell
   python -u descargar_memos.py --dias 7 --sync
   ```
-- Crear la tarea automática en Windows (1h después de iniciar sesión) y el acceso directo en el Escritorio:
+- Crear las tareas silenciosas (`SIDOC_Mail_Listener` + `SIDOC_Sync_Diario`) y el acceso directo en el Escritorio:
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\instalar_automatizacion.ps1
   ```

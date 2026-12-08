@@ -10,7 +10,15 @@ from unittest.mock import MagicMock
 import fitz
 
 from descargar_memos import extraer_doc_id, extraer_fecha_iso, filtrar_solo_nuevos
-from drive_client import asegurar_carpeta, calcular_sha256
+from drive_client import (
+    asegurar_carpeta,
+    calcular_sha256,
+    eliminar_definitivo_drive,
+    mover_a_papelera_drive,
+    restaurar_de_papelera_drive,
+)
+from firestore_client import _ids_drive_de_memo
+from imap_listener import extraer_radicado_correo, generar_xoauth2
 from summarizer import extraer_texto_pdf, resumir_memo
 
 
@@ -68,6 +76,31 @@ class TestSidocSync(unittest.TestCase):
             malo.write_bytes(b"NO ES UN PDF VALIDO")
             res = resumir_memo(malo)
             self.assertIn("Resumen pendiente", res["resumen"])
+
+    def test_imap_extraer_radicado_y_xoauth2(self) -> None:
+        html = "<td>Memorando Nro. UNL-FEIRNNR-CT-2026-0789-M</td>"
+        self.assertEqual(extraer_radicado_correo(html), "UNL-FEIRNNR-CT-2026-0789-M")
+        self.assertEqual(extraer_radicado_correo("Correo normal sin memo"), "")
+        auth = generar_xoauth2("docente@unl.edu.ec", "tok123")
+        self.assertIn(b"user=docente@unl.edu.ec\x01auth=Bearer tok123", auth)
+
+    def test_drive_papelera_y_resolucion_ids(self) -> None:
+        service = MagicMock()
+        mover_a_papelera_drive(service, "folder_123")
+        restaurar_de_papelera_drive(service, "folder_123")
+        eliminar_definitivo_drive(service, "folder_123")
+        self.assertEqual(service.files.return_value.update.call_count, 2)
+        self.assertEqual(service.files.return_value.delete.call_count, 1)
+
+        # Memo normal borra carpeta completa; histórico borra solo su archivo individual
+        self.assertEqual(
+            _ids_drive_de_memo({"es_historico": False, "drive_folder_id": "fold_1", "memo_archivo": {"drive_file_id": "f1"}}),
+            ["fold_1"],
+        )
+        self.assertEqual(
+            _ids_drive_de_memo({"es_historico": True, "drive_folder_id": "fold_hist", "memo_archivo": {"drive_file_id": "f_hist"}}),
+            ["f_hist"],
+        )
 
 
 if __name__ == "__main__":

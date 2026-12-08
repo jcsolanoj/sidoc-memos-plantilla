@@ -1,40 +1,30 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model
+// Assumed Data Model (v2)
 // ===============================================================
 //
-// This security rules file assumes the following data structures:
+// Collection: memos/{memoId} (managed by backend Python script via Firebase Admin SDK)
+// Client-mutable fields (strictly allowlisted):
+//   - estado: string in ['PENDIENTE', 'TRAMITAR EN SIDOC', 'COMPLETADO']
+//   - comentario: string (0..5000 chars)
+//   - leido: bool
+//   - en_papelera: bool
+//   - papelera_desde: timestamp | null
+//   - eliminar_definitivo: bool
+//   - actualizado_en: timestamp
 //
-// Collection: memos
-// Document ID: {memoId} (managed by backend Python script via Firebase Admin SDK)
-// Fields:
-//   - estado: string (required on update, allowed: 'Pendiente', 'Trámite especial', 'Completo')
-//   - comentario: string (required on update, max length: 5000)
-//   - actualizado_en: timestamp (required on update)
-//   - [all other memo metadata fields]: managed exclusively by Admin SDK (immutable from client)
-//
-// Access Pattern:
-//   - Single-user private application for verified owner: TU_CORREO@unl.edu.ec (reemplazar antes de desplegar)
-//   - Client can read memos and update only estado, comentario, and actualizado_en.
-//   - Client cannot create or delete memos (Admin SDK only).
-//   - All other collections and subcollections are denied by default.
+// Collection: memos_eliminados/{docId} — Admin SDK only (default deny).
 //
 // ===============================================================
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ===============================================================
-    // Helper Functions
-    // ===============================================================
-
-    // Check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Check if the authenticated user is the verified single-user owner
     function isOwner() {
       return isAuthenticated() &&
              'email' in request.auth.token &&
@@ -43,33 +33,36 @@ service cloud.firestore {
              request.auth.token.email_verified == true;
     }
 
-    // Validate string length within bounds
     function validStringLength(value, minLen, maxLen) {
       return value is string &&
              value.size() >= minLen &&
              value.size() <= maxLen;
     }
 
-    // ===============================================================
-    // Domain Validators
-    // ===============================================================
-
-    // Validate memo update payload and restrict modified fields
     function isValidMemoUpdate() {
       let data = request.resource.data;
-      return data.diff(resource.data).affectedKeys().hasOnly(['estado', 'comentario', 'actualizado_en']) &&
+      let allowedKeys = [
+        'estado',
+        'comentario',
+        'leido',
+        'en_papelera',
+        'papelera_desde',
+        'eliminar_definitivo',
+        'actualizado_en'
+      ];
+      return data.diff(resource.data).affectedKeys().hasOnly(allowedKeys) &&
              'estado' in data &&
              data.estado is string &&
-             data.estado in ['Pendiente', 'Trámite especial', 'Completo'] &&
+             data.estado in ['PENDIENTE', 'TRAMITAR EN SIDOC', 'COMPLETADO'] &&
              'comentario' in data &&
              validStringLength(data.comentario, 0, 5000) &&
              'actualizado_en' in data &&
-             data.actualizado_en is timestamp;
+             data.actualizado_en is timestamp &&
+             (!('leido' in data) || data.leido is bool) &&
+             (!('en_papelera' in data) || data.en_papelera is bool) &&
+             (!('papelera_desde' in data) || data.papelera_desde == null || data.papelera_desde is timestamp) &&
+             (!('eliminar_definitivo' in data) || data.eliminar_definitivo is bool);
     }
-
-    // ===============================================================
-    // Collection Rules
-    // ===============================================================
 
     match /memos/{memoId} {
       allow read: if isOwner();
@@ -77,7 +70,7 @@ service cloud.firestore {
       allow update: if isOwner() && isValidMemoUpdate();
     }
 
-    // Default deny all other collections and documents
+    // Default deny all other collections and documents (including memos_eliminados)
     match /{document=**} {
       allow read, write: if false;
     }

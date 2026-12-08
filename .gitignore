@@ -5,6 +5,7 @@ __pycache__/
 serviceAccountKey.json
 credentials_drive.json
 token_drive.json
+token_imap.json
 logs/
 tmp_descargas/
 .firebase/
